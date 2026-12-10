@@ -1,7 +1,7 @@
 # Inteligencia musical: predicción de popularidad y segmentación de canciones (Spotify Tracks)
 
-**Asignatura:** MLY1101 Machine Learning · **Evaluación Parcial N°3**
-**Equipo:** Benjamin Neira, Gustavo Alvial y Matias Turra · **Fecha:** 16/11/2026
+**Asignatura:** MLY1101 Machine Learning · **Examen Transversal**
+**Equipo:** Benjamin Neira, Gustavo Alvial y Matias Turra · **Fecha:** 10/12/2026
 
 > Proyecto de Machine Learning que combina (1) **modelos supervisados de regresión** para predecir la popularidad de una canción (0-100) y (2) un modelo **no supervisado (K-Means)** para descubrir perfiles sonoros del catálogo. Los resultados de ambos enfoques se cruzan para extraer patrones accionables.
 
@@ -72,7 +72,7 @@ El problema se divide en dos preguntas:
 
 ## 4. Fuentes de datos
 
-- **Dataset:** *Spotify Tracks Dataset* (114.000 filas × 21 columnas, 114 géneros), cargado desde el repositorio del equipo. Fuente original y licencia: **[completar: origen del CSV y licencia]**.
+- **Dataset:** *Spotify Tracks Dataset* (114.000 filas × 21 columnas, 114 géneros), cargado desde el repositorio del equipo. Fuente original: **Spotify_Tracks_Dataset.csv**.
 - **Integridad:** el notebook valida el archivo con **SHA-256** (`b202fa49909b2d5cef71a04b1d21243cfeb36414535f2ca9272aa646721177bd`) antes de usarlo; si el hash no coincide, se detiene la ejecución.
 - **Variables:**
 
@@ -114,15 +114,12 @@ El problema se divide en dos preguntas:
 ### 5.3 Hallazgos
 - **Popularidad:** media ≈ 33, desviación ≈ 22, con acumulación de canciones en 0 (**≈ 10,5 % del catálogo**) y distribución multimodal (no normal).
 
-![Distribución de la popularidad](images/popularidad.png)
 
 - **Correlaciones lineales (Spearman) con popularidad** son muy débiles: la mayor es `instrumentalness` (−0,078), seguida de `speechiness` (−0,068), `valence` (−0,042), `time_signature` (+0,036) y `loudness` (+0,033). **Ningún atributo de audio explica por sí solo la popularidad.**
 
-![Correlación de Spearman con la popularidad](images/spearman.png)
 
 - **Asociación categórica (V de Cramér vs. popularidad en quintiles):** `artista_principal` 0,79, `track_genre` 0,57, `es_colaboracion` 0,10. Los identificadores (`track_id`, `track_name`, `album_name`) muestran V altos (0,92-0,94) solo por ser casi únicos por fila; se **descartan** para evitar memorización.
 
-![V de Cramér de las variables categóricas](images/cramer.png)
 
 - **Géneros:** pop-film y k-pop presentan medianas altas con baja dispersión; pop e hip-hop tienen alta dispersión (mayor riesgo).
 - **Artistas:** los artistas con mayor popularidad promedio (p. ej. Olivia Rodrigo, 87,4) son casos de éxito extremo.
@@ -240,8 +237,6 @@ Los tres ensambles superan a la regresión lineal en unos **0,034-0,043 de R²**
 
 **El modelo se apoya casi por completo en el artista y el género**; cada atributo acústico aporta menos de un punto de R². Los tres modelos coinciden en el orden de importancia.
 
-![Importancia relativa por permutación](images/importancia_permutacion.png)
-
 ## 10. Segmentación y cruce con los modelos supervisados
 
 ### 10.1 Elección de k
@@ -345,7 +340,7 @@ El género explica más la popularidad en el cluster instrumental (η² = 0,47).
 - **Contenido explícito:** el segmento de voz hablada concentra el 39 % de contenido explícito; debe tratarse con controles de edad y preferencias del usuario.
 - **Uso responsable:** no debe ser el único criterio para decisiones de inversión o exposición de artistas. Para **descubrir talento nuevo** se recomienda un modelo alternativo **sin la variable artista**.
 - **Privacidad y protección de datos:** el proyecto usa únicamente **metadatos públicos de canciones** (atributos de audio, género, artista, popularidad). **No contiene datos personales de usuarios**: ni historial de escucha, ni identificadores, ni ubicación. Por eso no se requiere anonimización adicional. El nombre del artista es información pública del catálogo, pero se usa como variable predictiva y no para identificar o perfilar personas.
-- **Extensión futura:** si la solución se ampliara a recomendaciones personalizadas con el historial de reproducción de los usuarios, pasaría a tratar datos personales. En ese caso deberían aplicarse la normativa de protección de datos vigente (en Chile, la Ley 19.628 y su actualización; a nivel internacional, el GDPR), con consentimiento informado, minimización de datos y anonimización o seudonimización **[verificar la referencia legal exacta antes de entregar]**.
+- **Extensión futura:** si la solución se ampliara a recomendaciones personalizadas con el historial de reproducción de los usuarios, pasaría a tratar datos personales. En ese caso deberían aplicarse la normativa de protección de datos vigente (en Chile, la Ley 19.628 y su actualización; a nivel internacional, el GDPR), con consentimiento informado, minimización de datos y anonimización o seudonimización.
 
 ### 11.4 Recomendaciones para el negocio
 1. Usar el modelo para **priorizar y dar un puntaje inicial** de popularidad esperada, no como decisión única.

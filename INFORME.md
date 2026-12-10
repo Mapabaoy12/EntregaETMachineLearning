@@ -14,7 +14,7 @@
 4. [Fuentes de datos](#4-fuentes-de-datos)
 5. [Preparación y EDA](#5-preparación-y-análisis-exploratorio-eda)
 6. [Metodología CRISP-DM](#6-metodología-crisp-dm)
-7. [Desarrollo de los modelos](#7-desarrollo-de-los-modelos)
+7. [Desarrollo de los modelos](#7-desarrollo-de-los-modelos-de-aprendizaje-automático)
 8. [Optimización de hiperparámetros y ensambles](#8-optimización-de-hiperparámetros-y-técnicas-de-ensamble)
 9. [Evaluación de resultados](#9-evaluación-de-resultados)
 10. [Segmentación y cruce con los modelos supervisados](#10-segmentación-y-cruce-con-los-modelos-supervisados)
@@ -28,7 +28,7 @@
 Una plataforma de streaming musical administra un catálogo de decenas de miles de canciones de cientos de artistas y 114 géneros. Dos decisiones del negocio dependen de entender qué hace "exitosa" a una canción y cómo se agrupan sonoramente:
 
 - **Priorización y promoción:** decidir qué canciones y artistas empujar en campañas, portadas y playlists editoriales. Hoy la popularidad solo se conoce *después* del lanzamiento.
-- **Curación y recomendación:** armar playlists automáticas por similitud musical y mejorar las recomendaciones según el historial de escucha.
+- **Curación y recomendación:** armar playlists automáticas por **similitud musical** entre canciones.
 
 El problema se divide en dos preguntas:
 
@@ -57,23 +57,22 @@ El problema se divide en dos preguntas:
 | R² en test | Varianza de la popularidad explicada en datos no vistos | ≥ 0,55 | **0,579** |
 | MAE en test | Error absoluto medio, en puntos de popularidad (0-100) | ≤ 9 | **8,43** |
 
-
 ### KPIs técnicos (segmentación)
 | KPI | Definición | Meta propuesta | Resultado |
 |---|---|---|---|
-| Silhouette | Cohesión/separación de clusters | ≥ 0,5 | **≈ 0,59** (k = 3, leído del gráfico) |
+| Silhouette | Cohesión/separación de clusters | ≥ 0,5 | **≈ 0,59** (k = 3) |
 | Interpretabilidad | Cada cluster con perfil sonoro distinguible | 3 perfiles | Instrumental, hablado, mayoritario |
 
 ### KPIs de negocio (propuestos para operar la solución)
-| KPI | Uso |
-|---|---|
-| **Lift de éxito por segmento** (% de canciones en el top 20 % de popularidad vs. el promedio) | Decidir dónde invertir promoción |
-| **Error del modelo por segmento** | Saber en qué segmentos confiar más en la predicción |
-| **Cobertura de playlists automáticas** (% del catálogo asignado a un perfil) | Medir el alcance de la curación por similitud |
+| KPI | Uso | Resultado |
+|---|---|---|
+| **Lift de éxito por segmento** (% de canciones en el top 20 % de popularidad vs. el promedio) | Decidir dónde invertir promoción | 1,10 / 0,64 / 0,84 (clusters 0 / 1 / 2) |
+| **Error del modelo por segmento** (MAE, Random Forest) | Saber en qué segmentos confiar más en la predicción | 8,85 / 7,28 / 6,80 |
+| **Cobertura de playlists automáticas** (% del catálogo asignado a un perfil) | Medir el alcance de la curación por similitud | 100 % del catálogo asignado a un perfil (por construcción del K-Means) |
 
 ## 4. Fuentes de datos
 
-- **Dataset:** *Spotify Tracks Dataset* (114.000 filas × 21 columnas, 114 géneros), cargado desde el repositorio del equipo.
+- **Dataset:** *Spotify Tracks Dataset* (114.000 filas × 21 columnas, 114 géneros), cargado desde el repositorio del equipo. Fuente original y licencia: **[completar: origen del CSV y licencia]**.
 - **Integridad:** el notebook valida el archivo con **SHA-256** (`b202fa49909b2d5cef71a04b1d21243cfeb36414535f2ca9272aa646721177bd`) antes de usarlo; si el hash no coincide, se detiene la ejecución.
 - **Variables:**
 
@@ -86,6 +85,16 @@ El problema se divide en dos preguntas:
 | Contexto | `explicit`, `track_genre` |
 | Creadas en el proyecto | `artista_principal`, `es_colaboracion`, `duration_s` |
 
+### 4.1 Herramientas colaborativas
+
+| Herramienta | Uso en el proyecto | Justificación |
+|---|---|---|
+| **GitHub** | Repositorio del equipo con `README.md`, notebooks, `data/` y `models/` | Control de versiones del trabajo de tres integrantes, historial de cambios y acceso a los datos por URL (`raw.githubusercontent.com`), lo que permite que los notebooks se ejecuten sin descargas manuales |
+| **Google Colab** | Ejecución de los notebooks | Entorno compartido y reproducible, sin instalar dependencias en cada equipo |
+| **Canva** | Elaboración de la presentación | Edición colaborativa simultánea del material de exposición |
+
+**Flujo de datos entre notebooks.** El notebook de supervisados (`01_supervisado_ensambles.ipynb`) genera `data/importancias_modelos.csv` y `data/predicciones_test.csv`. El notebook de segmentación (`02_segmentacion.ipynb`) los lee para cruzar ambos enfoques. **Orden de ejecución: primero el 01, después el 02.**
+
 ## 5. Preparación y análisis exploratorio (EDA)
 
 ### 5.1 Calidad de datos
@@ -97,16 +106,24 @@ El problema se divide en dos preguntas:
 | Misma canción en varios géneros | Se agrupa por `track_id` conservando la primera aparición → **89.740 canciones únicas** |
 | Duración | `duration_ms` → `duration_s` |
 
-
 ### 5.2 Ingeniería de variables
 - `artista_principal`: primer artista del campo `artists` (reduce la cardinalidad de combinaciones de intérpretes).
 - `es_colaboracion`: 1 si la canción tiene más de un artista.
 - `explicit`: booleano → entero.
 
 ### 5.3 Hallazgos
-- **Popularidad:** media ≈ 33, desviación ≈ 22, con acumulación de canciones en 0 y distribución multimodal (no normal).
+- **Popularidad:** media ≈ 33, desviación ≈ 22, con acumulación de canciones en 0 (**≈ 10,5 % del catálogo**) y distribución multimodal (no normal).
+
+![Distribución de la popularidad](images/popularidad.png)
+
 - **Correlaciones lineales (Spearman) con popularidad** son muy débiles: la mayor es `instrumentalness` (−0,078), seguida de `speechiness` (−0,068), `valence` (−0,042), `time_signature` (+0,036) y `loudness` (+0,033). **Ningún atributo de audio explica por sí solo la popularidad.**
+
+![Correlación de Spearman con la popularidad](images/spearman.png)
+
 - **Asociación categórica (V de Cramér vs. popularidad en quintiles):** `artista_principal` 0,79, `track_genre` 0,57, `es_colaboracion` 0,10. Los identificadores (`track_id`, `track_name`, `album_name`) muestran V altos (0,92-0,94) solo por ser casi únicos por fila; se **descartan** para evitar memorización.
+
+![V de Cramér de las variables categóricas](images/cramer.png)
+
 - **Géneros:** pop-film y k-pop presentan medianas altas con baja dispersión; pop e hip-hop tienen alta dispersión (mayor riesgo).
 - **Artistas:** los artistas con mayor popularidad promedio (p. ej. Olivia Rodrigo, 87,4) son casos de éxito extremo.
 
@@ -136,22 +153,23 @@ Todo el preprocesamiento se ajusta **dentro de cada fold**, por lo que ni el Tar
 ## 7. Desarrollo de los modelos de aprendizaje automático
 
 ### 7.1 Modelos supervisados (regresión)
-| Modelo | Rol | Familia |
-|---|---|---|
-| Regresión lineal | Línea base | Lineal |
-| Random Forest | Captura no linealidades e interacciones (género × artista) | Ensamble **bagging** |
-| LightGBM | Gradient boosting eficiente | Ensamble **boosting** |
-| XGBoost | Gradient boosting regularizado | Ensamble **boosting** |
+| Modelo | Rol | Por qué se eligió | Configuración clave |
+|---|---|---|---|
+| Regresión lineal | Línea base | Referencia simple e interpretable; permite medir cuánto aportan los ensambles | Se ajustó el preprocesamiento (colinealidad, winsorización, `smooth`) |
+| Random Forest | Ensamble **bagging** | Captura no linealidades e interacciones (género × artista), tolera atípicos y reduce la varianza al promediar muchos árboles | `max_depth`, `min_samples_leaf`, `max_features` |
+| LightGBM | Ensamble **boosting** | Boosting eficiente en datos tabulares de ~90 mil filas; reduce el sesgo | `n_estimators`, `learning_rate`, `num_leaves`, `min_child_samples` |
+| XGBoost | Ensamble **boosting** regularizado | Regularización explícita (`reg_lambda`, `reg_alpha`, `gamma`) para controlar el sobreajuste | 9 hiperparámetros, búsqueda aleatoria |
 
 **Todos usan exactamente el mismo preprocesamiento** (`pipeline_regresion`, incluyendo `artista_principal`), por lo que la comparación es justa. Se mantiene el artista por decisión del equipo; el riesgo asociado se discute en la sección 11.
 
-Los modelos base sin ajustar dieron: regresión lineal R² test 0,536 (train 0,671) y Random Forest R² test 0,568 con train 0,782 (sobreajuste).
+Los modelos base sin ajustar dieron: regresión lineal R² test 0,536 (train 0,673) y Random Forest R² test 0,568 con train 0,782 (sobreajuste).
 
 ### 7.2 Modelo no supervisado
 - **Variables:** 9 atributos de audio (`danceability`, `energy`, `loudness`, `speechiness`, `acousticness`, `instrumentalness`, `liveness`, `tempo`, `valence`).
 - **Se excluyen** `popularity` (para no segmentar por el objetivo), género y artista (se usan después para *caracterizar*), y duración, tonalidad, modo, compás y `explicit`.
 - **Preprocesamiento:** imputación por mediana y `RobustScaler` (por la presencia de atípicos).
 - **Algoritmo:** K-Means (`random_state = 67`, `n_init = 10`); k elegido con codo (`KneeLocator`) y silhouette; PCA de 2 componentes solo para visualizar.
+- **Justificación:** el problema de curación exige agrupar canciones sin etiquetas. K-Means escala bien a ~90 mil canciones, entrega centroides interpretables para el equipo de curaduría y permite elegir *k* con codo y silhouette. El clustering jerárquico resulta costoso con este volumen. Se usan solo atributos de audio para que los perfiles describan **cómo suena** la canción, independiente de su éxito; luego se cruzan con popularidad, género y artista.
 
 ## 8. Optimización de hiperparámetros y técnicas de ensamble
 
@@ -170,9 +188,9 @@ Los modelos base sin ajustar dieron: regresión lineal R² test 0,536 (train 0,6
 | Random Forest | R² train | R² test | MAE test |
 |---|---|---|---|
 | Base (sin ajustar) | 0,782 | 0,568 | 8,515 |
-| Optimizado | 0,759 | **0,579** | **8,431** |
+| Optimizado | 0,762 | **0,579** | **8,431** |
 
-La optimización **mejoró el R² test en ~0,01, redujo el MAE y recortó el sobreajuste** (brecha train-test de 0,214 a 0,180), con regularización por profundidad y tamaño mínimo de hoja.
+La optimización **mejoró el R² test en ~0,01, redujo el MAE y recortó el sobreajuste** (brecha train-test de 0,214 a 0,184), con regularización por profundidad y tamaño mínimo de hoja.
 
 ### 8.3 Aporte de los ensambles
 Los tres ensambles superan a la regresión lineal en unos **0,034-0,043 de R²** y **0,55-0,75 puntos de MAE** en test, lo que evidencia relaciones **no lineales e interacciones** (por ejemplo, el efecto del artista depende del género) que el modelo lineal no captura.
@@ -184,6 +202,10 @@ Los tres ensambles superan a la regresión lineal en unos **0,034-0,043 de R²**
 ### 9.1 Métricas
 **R²** (proporción de varianza explicada) y **MAE** (error medio en puntos de popularidad, fácil de comunicar al negocio).
 
+- **R² = 0,579:** el modelo explica cerca del 58 % de la variación de la popularidad; el ~42 % restante depende de factores no medidos.
+- **MAE = 8,43:** en promedio la predicción se desvía unos 8 puntos en la escala 0-100.
+- Se prefirió MAE a RMSE porque se expresa en las unidades del negocio y penaliza menos los valores extremos (por ejemplo, los ceros).
+
 ### 9.2 Comparación de modelos (5 folds de CV + test)
 | Modelo | R² train | R² CV | ± std CV | R² test | MAE CV | MAE test | Brecha R² (train-test) |
 |---|---|---|---|---|---|---|---|
@@ -191,8 +213,6 @@ Los tres ensambles superan a la regresión lineal en unos **0,034-0,043 de R²**
 | LightGBM (boosting) | 0,754 | 0,570 | 0,009 | 0,574 | 8,612 | 8,546 | 0,181 |
 | XGBoost (boosting) | 0,745 | 0,567 | 0,009 | 0,570 | 8,708 | 8,636 | 0,175 |
 | Regresión lineal | 0,673 | 0,528 | 0,009 | 0,536 | 9,315 | 9,183 | 0,137 |
-
-
 
 ### 9.3 Capacidad de generalización
 - El R² de **CV y de test coinciden** en los cuatro modelos (diferencias de 0,004-0,008) y la desviación entre folds es baja (≤ 0,009): los modelos generalizan de forma estable y no se ajustaron al test.
@@ -220,14 +240,12 @@ Los tres ensambles superan a la regresión lineal en unos **0,034-0,043 de R²**
 
 **El modelo se apoya casi por completo en el artista y el género**; cada atributo acústico aporta menos de un punto de R². Los tres modelos coinciden en el orden de importancia.
 
-
+![Importancia relativa por permutación](images/importancia_permutacion.png)
 
 ## 10. Segmentación y cruce con los modelos supervisados
 
 ### 10.1 Elección de k
 El silhouette es ≈ 0,59 para k = 2 y k = 3, y cae a ≈ 0,47 en k = 4 y a ≈ 0,34 en k = 5. Se elige **k = 3** (coincide con el codo de `KneeLocator`): mantiene la separación casi igual que k = 2 y añade un segmento con significado propio. Las 2 componentes del PCA retienen el 80,7 % de la varianza, por lo que la proyección 2D representa bien los datos.
-
-
 
 ### 10.2 Perfil de cada cluster
 | | Cluster 0 | Cluster 1 | Cluster 2 |
@@ -257,7 +275,7 @@ El silhouette es ≈ 0,59 para k = 2 y k = 3, y cae a ≈ 0,47 en k = 4 y a ≈ 
 | **Lift de éxito** (vs. promedio) | **1,10** | 0,64 | 0,84 |
 | % con popularidad 0 | **11,6** | 7,6 | 7,0 |
 
-El cluster 0 concentra más éxitos, pero también más canciones con popularidad 0: es el segmento más **polarizado**. El cluster instrumental tiene un lift de 0,64 (menos probabilidad de éxito masivo).
+El umbral de éxito (percentil 80 de la popularidad) se calcula con **todo el catálogo**, y el lift compara el % de éxitos de cada cluster con el % de éxitos del catálogo completo. El cluster 0 concentra más éxitos, pero también más canciones con popularidad 0: es el segmento más **polarizado**. El cluster instrumental tiene un lift de 0,64 (menos probabilidad de éxito masivo).
 
 ### 10.4 ¿Las variables que separan clusters son las que predicen popularidad?
 Los clusters se definen por `instrumentalness` y `speechiness`, pero la importancia de esas variables en los modelos es baja. La correlación de Spearman entre el ranking de separación y el de importancia es de **0,35-0,40** (solo 9 variables, por lo que es un indicador descriptivo, no una prueba). Conclusión: **segmentar por sonido no es lo mismo que predecir éxito**; los clusters sirven para *curar y recomendar por similitud*, no para estimar popularidad. Lo que predice popularidad es el artista y el género.
@@ -270,7 +288,7 @@ Diferencia estandarizada entre canciones del top 20 % y el resto, dentro de cada
 | Más frecuente en éxitos | más `danceability` (+0,16), más `loudness` (+0,12) | más `acousticness` (+0,37) | más `loudness` (+0,22), más `danceability` (+0,18) |
 | Menos frecuente en éxitos | menos `liveness` (−0,21), menos `acousticness` (−0,15), menos `valence` (−0,14) | menos `loudness` (−0,46), menos `energy` (−0,44), menos `liveness` (−0,23) | menos `speechiness` (−0,52), menos `liveness` (−0,42), menos `acousticness` (−0,37) |
 
-Dentro del cluster instrumental, el éxito se asocia con música **más acústica, suave y baja**, lo opuesto a lo que ocurre en los otros dos clusters (donde más volumen se asocia con éxito). Es decir, **el "sonido del éxito" depende del segmento**, y un modelo global promedia efectos contrarios.
+Dentro del cluster instrumental, el éxito se asocia con música **más acústica, suave y de menor volumen**, lo opuesto a lo que ocurre en los otros dos clusters (donde más volumen se asocia con éxito). Es decir, **el "sonido del éxito" depende del segmento**, y un modelo global promedia efectos contrarios.
 
 ### 10.6 Peso del artista y género por cluster
 | | Cluster 0 | Cluster 1 | Cluster 2 |
@@ -279,9 +297,9 @@ Dentro del cluster instrumental, el éxito se asocia con música **más acústic
 | Canciones por artista | 4,7 | 3,5 | 2,3 |
 | % de canciones del top 10 de artistas | 2,9 | 5,8 | 6,9 |
 | η² popularidad ~ género | 0,295 | **0,468** | 0,392 |
-| η² popularidad ~ artista |0.581 | 0.697 | 0.680 |
+| η² popularidad ~ artista | 0,581 | 0,697 | 0,680 |
 
-El género explica más la popularidad en el cluster instrumental (η² = 0,47). Los η² por artista **están inflados por la alta cardinalidad** (pocas canciones por artista), sobre todo en el cluster 2; deben ajustarse antes de compararse.
+El género explica más la popularidad en el cluster instrumental (η² = 0,47). Los η² por artista (0,58-0,70) son altos en los tres clusters, pero con pocas canciones por artista (2,3-4,7) siguen siendo sensibles a la alta cardinalidad aunque estén ajustados por grados de libertad, por lo que se interpretan como orientativos y no como una comparación precisa entre clusters.
 
 ### 10.7 ¿Dónde falla más el modelo? (MAE en test por cluster)
 | Modelo | Cluster 0 | Cluster 1 | Cluster 2 |
@@ -294,7 +312,7 @@ El género explica más la popularidad en el cluster instrumental (η² = 0,47).
 
 - El error es mayor en el cluster 0 y menor en los otros; sin embargo, la menor popularidad y dispersión de los clusters 1 y 2 puede explicar parte de ello (se recomienda comparar el MAE con la desviación estándar de la popularidad de cada cluster).
 - Los ensambles mejoran sobre el modelo lineal en los tres clusters (la mayor ganancia, de ≈ 0,8 puntos, ocurre en el cluster 0).
-- Sesgo medio (predicho − real): ≈ 0 en los clusters 0 y 1; **+0,7 a +0,9 en el cluster 2** (el modelo sobrestima levemente la popularidad del contenido hablado).
+- Sesgo medio (predicho − real): ≈ 0 en los clusters 0 y 1; **+0,7 a +0,9 en el cluster 2** (el modelo sobreestima levemente la popularidad del contenido hablado).
 
 ### 10.8 Recomendaciones derivadas de la segmentación
 - **Cluster 0 (núcleo):** lanzamientos masivos y campañas generales; es donde está la mayor probabilidad de éxito, pero también de popularidad nula, por lo que conviene combinar con señales de artista y género.
@@ -314,10 +332,11 @@ El género explica más la popularidad en el cluster instrumental (η² = 0,47).
 ### 11.2 Limitaciones
 - **Fuga potencial por artista:** `artista_principal` se mantuvo por decisión del equipo, pero ~**80,1 %** de los artistas del test también están en train. El modelo aprende en buena medida "quién es el artista", por lo que el desempeño es **optimista para artistas nuevos**. Una validación por grupos de artistas daría una estimación más conservadora.
 - **Un solo género por canción:** al agrupar por `track_id` y conservar la primera fila, se pierde información de canciones presentes en varios géneros (y su popularidad puede diferir entre ellas).
-- **Popularidad = 0:** hay acumulación de ceros que pueden reflejar canciones sin datos y no demanda real.
+- **Popularidad = 0:** hay acumulación de ceros (≈ 10,5 %) que pueden reflejar canciones sin datos y no demanda real.
 - **Hiperparámetros en el borde del espacio:** varios óptimos quedaron en el límite de la grilla (Random Forest: `max_depth = 16`, `min_samples_leaf = 3`; XGBoost: `n_estimators = 800`, `max_depth = 6`), por lo que un espacio más amplio podría mejorar levemente el desempeño.
+- **Validación cruzada no anidada:** los hiperparámetros se eligieron con la misma validación cruzada que se reporta, por lo que el R² CV del modelo ganador es levemente optimista; el test (no usado en la selección) lo confirma.
 - **Diferencias pequeñas entre ensambles:** no se realizó una prueba estadística formal entre Random Forest, LightGBM y XGBoost; se interpreta como desempeño comparable.
-- **Los patrones por cluster son asociativos:** no implican causalidad y no controlan el efecto del artista. Los η² por artista requieren ajuste.
+- **Los patrones por cluster son asociativos:** no implican causalidad y no controlan el efecto del artista. Los η² por artista son orientativos por la alta cardinalidad.
 - **Sin dimensión temporal:** el dataset es una foto; la popularidad cambia en el tiempo.
 
 ### 11.3 Consideraciones éticas y sesgos
@@ -325,7 +344,8 @@ El género explica más la popularidad en el cluster instrumental (η² = 0,47).
 - **Sesgo geográfico y de género musical:** la muestra no es necesariamente representativa de todos los mercados ni de todos los estilos.
 - **Contenido explícito:** el segmento de voz hablada concentra el 39 % de contenido explícito; debe tratarse con controles de edad y preferencias del usuario.
 - **Uso responsable:** no debe ser el único criterio para decisiones de inversión o exposición de artistas. Para **descubrir talento nuevo** se recomienda un modelo alternativo **sin la variable artista**.
-- **Datos personales:** no se utilizan datos de usuarios, solo atributos de canciones.
+- **Privacidad y protección de datos:** el proyecto usa únicamente **metadatos públicos de canciones** (atributos de audio, género, artista, popularidad). **No contiene datos personales de usuarios**: ni historial de escucha, ni identificadores, ni ubicación. Por eso no se requiere anonimización adicional. El nombre del artista es información pública del catálogo, pero se usa como variable predictiva y no para identificar o perfilar personas.
+- **Extensión futura:** si la solución se ampliara a recomendaciones personalizadas con el historial de reproducción de los usuarios, pasaría a tratar datos personales. En ese caso deberían aplicarse la normativa de protección de datos vigente (en Chile, la Ley 19.628 y su actualización; a nivel internacional, el GDPR), con consentimiento informado, minimización de datos y anonimización o seudonimización **[verificar la referencia legal exacta antes de entregar]**.
 
 ### 11.4 Recomendaciones para el negocio
 1. Usar el modelo para **priorizar y dar un puntaje inicial** de popularidad esperada, no como decisión única.
@@ -339,12 +359,12 @@ El género explica más la popularidad en el cluster instrumental (η² = 0,47).
 ## 12. Reproducibilidad y estructura del proyecto
 
 ```
-proyecto/
-├── README.md                        
+EntregaMachineLearning3/
+├── README.md
 ├── requirements.txt
 ├── data/
-│   ├── Spotify_Tracks_Dataset.csv    
-│   ├── importancias_modelos.csv      
+│   ├── Spotify_Tracks_Dataset.csv
+│   ├── importancias_modelos.csv
 │   ├── predicciones_test.csv
 │   └── tabla_comparacion_modelos.csv
 ├── notebooks/
@@ -355,6 +375,11 @@ proyecto/
 └── images/
 ```
 
+### Cómo reproducir
+1. Clonar el repositorio y, si se ejecuta en local, instalar dependencias: `pip install -r requirements.txt`.
+2. Ejecutar completo `notebooks/01_supervisado_ensambles.ipynb`. Genera `data/importancias_modelos.csv` y `data/predicciones_test.csv`.
+3. Ejecutar completo `notebooks/02_segmentacion.ipynb`, que lee esos archivos desde `data/`.
+4. En Google Colab: *Archivo → Abrir cuaderno → GitHub*. Los notebooks descargan los datos por URL y validan su hash SHA-256.
 
 **Semillas:** `random_state = 42` (supervisado) y `67` (K-Means).
 **Dependencias principales:** `pandas`, `numpy`, `scikit-learn ≥ 1.3` (por `TargetEncoder`), `xgboost`, `lightgbm`, `category_encoders`, `mlxtend`, `kneed`, `matplotlib`, `seaborn`, `scipy`.

@@ -355,25 +355,25 @@ El género explica más la popularidad en el cluster instrumental (η² = 0,47).
 
 ```
 EntregaMachineLearning3/
-├── README.md
-├── requirements.txt
+├── INFORME.md
 ├── data/
 │   ├── Spotify_Tracks_Dataset.csv
 │   ├── importancias_modelos.csv
 │   ├── predicciones_test.csv
 │   └── tabla_comparacion_modelos.csv
 ├── notebooks/
-│   ├── 01_supervisado_ensambles.ipynb
-│   └── 02_segmentacion.ipynb
-├── models/
-│   └── random_forest_final.joblib
-└── images/
+│   ├── EntregaMachineLearningET_Colab.ipynb
+│   └── EntregaMachineLearningET_segmentacion.ipynb
+├── Presentación/
+│   ├── PresentaciónMLET.pdf
+
+
 ```
 
 ### Cómo reproducir
 1. Clonar el repositorio y, si se ejecuta en local, instalar dependencias: `pip install -r requirements.txt`.
-2. Ejecutar completo `notebooks/01_supervisado_ensambles.ipynb`. Genera `data/importancias_modelos.csv` y `data/predicciones_test.csv`.
-3. Ejecutar completo `notebooks/02_segmentacion.ipynb`, que lee esos archivos desde `data/`.
+2. Ejecutar completo `EntregaMachineLearningET_Colab.ipyn`. Genera `data/importancias_modelos.csv` y `data/predicciones_test.csv`.
+3. Ejecutar completo `EntregaMachineLearningET_segmentacion.ipynb`, que lee esos archivos desde `data/`.
 4. En Google Colab: *Archivo → Abrir cuaderno → GitHub*. Los notebooks descargan los datos por URL y validan su hash SHA-256.
 
 **Semillas:** `random_state = 42` (supervisado) y `67` (K-Means).
